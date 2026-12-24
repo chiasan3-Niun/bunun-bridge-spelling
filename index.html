@@ -310,8 +310,9 @@
   #dancers{position:absolute;inset:0;z-index:4}
   #campTitle{position:absolute;top:4%;left:0;right:0;text-align:center;color:#fff8ea;font-size:30px;font-weight:900;text-shadow:0 2px 10px #000a;z-index:5}
   #campSub{position:absolute;top:calc(4% + 42px);left:0;right:0;text-align:center;color:#ffe9c4;font-size:17px;font-weight:800;text-shadow:0 2px 8px #000a;z-index:5;padding:0 16px;line-height:1.45}
-  .dancer{position:absolute;width:23%;z-index:3;pointer-events:none;animation:danceBounce .55s ease-in-out infinite alternate}
+  .dancer{position:absolute;width:23%;z-index:3;pointer-events:none;animation:danceBounce .55s ease-in-out infinite alternate,campEnter .8s ease-out backwards}
   @keyframes danceBounce{from{transform:translate(-50%,-100%) translateY(0) rotate(-4deg) scaleX(var(--flip,1))}to{transform:translate(-50%,-100%) translateY(-12px) rotate(4deg) scaleX(var(--flip,1))}}
+  @keyframes campEnter{from{opacity:0;transform:translate(-50%,-100%) translate(var(--ex,0),var(--ey,20vh)) scale(.55) scaleX(var(--flip,1))}60%{opacity:1}to{opacity:1;transform:translate(-50%,-100%) translateY(-6px) scaleX(var(--flip,1))}}
   #campClose{position:absolute;bottom:3%;right:4%;z-index:6;min-height:56px;padding:0 34px;border:none;border-radius:18px;background:linear-gradient(180deg,#7cc78d,#43a047);color:#fff;font-size:21px;font-weight:900;box-shadow:0 5px 0 #2e7d32;cursor:pointer;font-family:inherit}
   @media (min-width:900px){#campTitle{font-size:40px}#campSub{top:calc(4% + 56px)}}
 
@@ -481,7 +482,7 @@
 
 <div id="campScreen" class="hidden" aria-label="怪獸營火舞會">
   <div id="campTitle">🔥 怪獸營火舞會！</div>
-  <div id="campSub">大家圍著營火一起跳舞 🎉<br>看完晚會，怪獸們回家休息囉！<br>重新收集20隻再來開晚會</div>
+  <div id="campSub">這次20隻參加，看完他們回家休息，<br>剩下的怪獸保留到下次 🎉</div>
   <div id="campScene"></div><div id="dancers"></div>
   <button id="campClose">看完了，關閉 ✕</button>
 </div>
@@ -525,6 +526,7 @@ function saveProgress(patch){
     customByVariety: mergeCustom(cur.customByVariety || {}, patch.customByVariety || {}),
     shuffleOrder: (patch.shuffleOrder !== undefined ? !!patch.shuffleOrder : !!cur.shuffleOrder),
     monsters: {},
+    monsterOrder: [],
     campfireSeen: patch.resetMonsters ? false : !!(cur.campfireSeen || patch.campfireSeen),
     mastered: {}
   };
@@ -533,7 +535,23 @@ function saveProgress(patch){
   if(!patch.resetMonsters){
     [cur.monsters || {}, patch.monsters || {}].forEach(function(m){
       Object.keys(m).forEach(function(k){ if(m[k]) out.monsters[k] = true; }); });
-  } /* resetMonsters: collection back to 0 after campfire; best/plays/mastered/custom/selection above still preserved */
+  } /* resetMonsters (legacy): collection back to 0; best/plays/mastered/custom/selection above still preserved */
+  /* Yu 2026-12-24: campfire takes at most 20; only those 20 leave after
+     watching, the rest stay collected for the next campfire. */
+  var removeSet = {};
+  (patch.removeMonsters || []).forEach(function(k){ removeSet[k] = true; delete out.monsters[k]; });
+  /* collection order: keep stored order (old saves: stable numeric order),
+     append newly collected at the end, drop removed / uncollected */
+  var orderSrc = (Array.isArray(cur.monsterOrder) && cur.monsterOrder.length)
+    ? cur.monsterOrder.slice()
+    : Object.keys(cur.monsters || {}).map(Number).sort(function(a,b){ return a-b; });
+  orderSrc.concat(Object.keys(patch.monsters || {}).map(Number)).forEach(function(k){
+    k = Number(k);
+    if(out.monsters[k] && !removeSet[k] && out.monsterOrder.indexOf(k) < 0) out.monsterOrder.push(k);
+  });
+  Object.keys(out.monsters).map(Number).sort(function(a,b){ return a-b; }).forEach(function(k){
+    if(out.monsterOrder.indexOf(k) < 0) out.monsterOrder.push(k);
+  });
   try{ localStorage.setItem(LS_KEY, JSON.stringify(out)); }catch(e){}
   return out;
 }
@@ -804,15 +822,24 @@ function loadVariety(slug, done){
   document.head.appendChild(sc);
 }
 
-/* ---------- monster collection (50 designs, collect by completing words; campfire unlocks at 20) ---------- */
+/* ---------- monster collection (50 designs; campfire optional at >=20, max 20 participants, rest stay) ---------- */
 var MONSTER_TOTAL = 50, CAMPFIRE_AT = 20;
 function collectedMonsters(){ return loadSave().monsters || {}; }
 function collectedCount(){ var got = collectedMonsters(), n = 0; for(var i=0;i<MONSTER_TOTAL;i++) if(got[i]) n++; return n; }
+function orderedCollectedIds(){
+  var save = loadSave(), got = save.monsters || {}, ids = [];
+  (Array.isArray(save.monsterOrder) ? save.monsterOrder : []).forEach(function(k){
+    k = Number(k); if(got[k] && ids.indexOf(k) < 0) ids.push(k);
+  });
+  for(var i=0;i<MONSTER_TOTAL;i++) if(got[i] && ids.indexOf(i) < 0) ids.push(i);
+  return ids;
+}
+var campParticipants = [], campTimers = [], campFinished = false;
 function renderCollection(){
   var got = collectedMonsters(), n = collectedCount();
   ["homeCollect","doneCollect"].forEach(function(id){
     var box = $(id); if(!box) return;
-    var html = '<div class="collectTitle">👾 怪獸收集 ' + n + ' / ' + MONSTER_TOTAL + '（收集 ' + CAMPFIRE_AT + ' 隻有營火慶典）</div><div class="collectGrid">';
+    var html = '<div class="collectTitle">👾 怪獸收集 ' + n + ' / ' + MONSTER_TOTAL + '（收集 ' + CAMPFIRE_AT + ' 隻可開營火晚會，每次20隻參加）</div><div class="collectGrid">';
     for(var i=0;i<MONSTER_TOTAL;i++){
       html += '<div class="slot' + (got[i] ? '' : ' locked') + '"><img alt="" src="' + MONSTERS[i] + '"></div>';
     }
@@ -821,15 +848,20 @@ function renderCollection(){
   ["homeCampBtn","doneCampBtn"].forEach(function(id){
     var b = $(id); if(!b) return;
     b.disabled = n < CAMPFIRE_AT;
-    b.textContent = n >= MONSTER_TOTAL ? "🔥 營火舞會（50隻全到齊！）" : (n >= CAMPFIRE_AT ? ("🔥 營火舞會（已收集 " + n + "/" + MONSTER_TOTAL + "）") : ("🔥 營火舞會（收集 " + n + "/" + CAMPFIRE_AT + " 解鎖）"));
+    b.textContent = n >= CAMPFIRE_AT ? ("🔥 營火晚會（20隻參加・已收集 " + n + "/" + MONSTER_TOTAL + "）") : ("🔥 營火晚會（收集 " + n + "/" + CAMPFIRE_AT + " 解鎖）");
   });
 }
 function showCampfire(){
-  var got = collectedMonsters(), ids = [];
-  for(var k=0;k<MONSTER_TOTAL;k++) if(got[k]) ids.push(k);
-  if(ids.length < CAMPFIRE_AT) return;
-  $("campTitle").textContent = ids.length >= MONSTER_TOTAL ? "🔥 50隻怪獸全部收集完成！" : ("🔥 收集到 " + ids.length + " 隻怪獸！");
-  $("campSub").innerHTML = "大家圍著營火一起跳舞 🎉<br>看完晚會，怪獸們回家休息囉！<br>重新收集" + CAMPFIRE_AT + "隻再來開晚會";
+  var allIds = orderedCollectedIds();
+  if(allIds.length < CAMPFIRE_AT) return;
+  var ids = allIds.slice(0, CAMPFIRE_AT); /* max 20 participants: first-collected 20 */
+  campParticipants = ids.slice();
+  var remain = allIds.length - ids.length;
+  $("campTitle").textContent = "🔥 營火晚會（20隻參加）";
+  campFinished = false;
+  campTimers.forEach(clearTimeout); campTimers = [];
+  $("campClose").style.display = "none";
+  $("campSub").innerHTML = "小怪獸4隻、4隻出場中…（0/20）";
   var box = $("dancers"); box.innerHTML = "";
   /* background scene rect (aspect 4/5, contain) -> fire centre in screen px */
   var vw = window.innerWidth, vh = window.innerHeight;
@@ -860,17 +892,38 @@ function showCampfire(){
                        : Math.max(w/2 + 2, Math.min(vw - w/2 - 2, leftPos));
     img.style.left = leftPos + "px"; img.style.top = y + "px";
     img.style.width = w + "px";
-    img.style.animationDelay = (i * 0.07) + "s";
+    /* Yu: enter 4 by 4 (5 batches) into ring positions, then dance together */
+    var batch = Math.floor(i / 4), enterDelay = batch * 0.9 + (i % 4) * 0.12;
+    img.setAttribute("data-batch", batch);
+    img.style.setProperty("--ex", (Math.cos(ang) * 62) + "vw");
+    img.style.setProperty("--ey", (Math.sin(ang) * 16 + 6) + "vh");
+    img.style.animationDelay = (enterDelay + 0.8 + (i % 4) * 0.07) + "s," + enterDelay + "s";
     img.style.zIndex = String(3 + Math.round((Math.sin(ang)+1)*10));
     img.style.setProperty("--flip", flip);
     box.appendChild(img);
   }
   $("campScreen").classList.remove("hidden");
+  for(var bIdx=0;bIdx<5;bIdx++)(function(bIdx){
+    campTimers.push(setTimeout(function(){
+      $("campSub").innerHTML = "小怪獸4隻、4隻出場中…（" + Math.min(20,(bIdx+1)*4) + "/20）";
+    }, bIdx * 900));
+  })(bIdx);
+  campTimers.push(setTimeout(function(){
+    $("campSub").innerHTML = "20隻全部到齊，圍著營火一起跳舞 🎉";
+  }, 4500));
+  campTimers.push(setTimeout(function(){
+    campFinished = true;
+    $("campSub").innerHTML = "晚會結束！這20隻回家休息，<br>剩下的 " + remain + " 隻怪獸保留到下次 🎉";
+    var cb = $("campClose"); cb.textContent = "晚會結束，看完了 ✕"; cb.style.display = "block";
+  }, 7200));
 }
 function hideCampfire(){
-  if($("campScreen").classList.contains("hidden")) return; /* not watched: no reset */
+  if($("campScreen").classList.contains("hidden") || !campFinished) return; /* watch entrance+dance first */
+  campTimers.forEach(clearTimeout); campTimers = [];
   $("campScreen").classList.add("hidden");
-  saveProgress({resetMonsters:true}); /* Yu: after the campfire party, monsters go home; collect again from 0 */
+  /* only the 20 participants go home; the rest stay for the next campfire */
+  if(campParticipants.length) saveProgress({removeMonsters: campParticipants.slice()});
+  campParticipants = [];
   renderCollection();
 }
 
@@ -1168,13 +1221,14 @@ function completeWord(){
   monsterToBridgeHead();
   var b = $("burst"); if(b){ b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); }
   var wasCollected = !!collectedMonsters()[curMonster];
+  var prevCount = collectedCount();
   var patch = {monsters:{}}; patch.monsters[curMonster] = true;
   saveProgress(patch); renderCollection();
   var nowCount = collectedCount();
-  if(nowCount >= CAMPFIRE_AT && !loadSave().campfireSeen){
-    saveProgress({campfireSeen:true});
-    setTimeout(showCampfire, 2600); /* first time reaching 20: auto celebration */
-  }
+  /* Yu: reaching 20 does NOT force the campfire; player chooses when.
+     Gentle notice only on crossing 20; collection can grow to 50. */
+  var campNotice = (!wasCollected && prevCount < CAMPFIRE_AT && nowCount >= CAMPFIRE_AT)
+    ? "<br>🔥 收集滿20隻囉！想看營火晚會時按營火按鈕就可以" : "";
   if(!hadWrong && !cur.retry) firstTryCount++;
   stars += hadWrong ? 1 : 2;
   doneCount++;
@@ -1186,7 +1240,7 @@ function completeWord(){
   $("prompt").style.display = "none";
   var sb = $("successBubble");
   sb.innerHTML = "🎉 過橋了！<br>一起唸：<span class=\"w\"></span>" +
-    (wasCollected ? "" : "<br>👾 收集到新怪獸！" + nowCount + "/" + MONSTER_TOTAL);
+    (wasCollected ? "" : "<br>👾 收集到新怪獸！" + nowCount + "/" + MONSTER_TOTAL) + campNotice;
   sb.querySelector(".w").textContent = cur.w.bunun;
   $("successWrap").style.display = "block";
   $("successBubble").style.display = "block";
