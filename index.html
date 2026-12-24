@@ -930,16 +930,33 @@ function hideCampfire(){
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
 function shuffle(a){ a = a.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i];a[i]=a[j];a[j]=t; } return a; }
-/* letters: each letter = one pier; space = small gap between pier groups;
-   apostrophe ' (glottal mark) gets a pier but is never the missing letter */
+/* letter units: ng / dj / lj are ONE consonant and must never be split
+   (Yu: ng是一個子音，要在一起不可以拆開) — one pier, one gap, one tile.
+   Case is preserved (Ng / NG / Dj / LJ ...). Space = small gap between
+   pier groups; apostrophe ' (glottal mark) gets a pier but is never missing. */
+var CONSONANT_DIGRAPHS = ["ng", "dj", "lj"];
 function flatLetters(w){
-  return w.bunun.split("").map(function(ch){
-    return {text: ch, space: ch === " ", apostrophe: ["'","’",":","^","(",")"].indexOf(ch) >= 0};
-  });
+  var word = String(w.bunun || ""), units = [];
+  for(var i=0;i<word.length;){
+    var two = word.substr(i, 2);
+    if(two.length === 2 && CONSONANT_DIGRAPHS.indexOf(two.toLowerCase()) >= 0){
+      units.push({text: two, space: false, apostrophe: false, digraph: true});
+      i += 2;
+    } else {
+      var ch = word.charAt(i);
+      units.push({text: ch, space: ch === " ",
+        apostrophe: ["'","’",":","^","(",")"].indexOf(ch) >= 0, digraph: false});
+      i += 1;
+    }
+  }
+  return units;
 }
 var VOWELS = "aeiou";
-function isVowel(ch){ return VOWELS.indexOf(ch.toLowerCase()) >= 0; }
-function isConsonant(ch){ return /[a-zA-Zṟ]/.test(ch) && !isVowel(ch); }
+function isVowel(ch){ return ch.length === 1 && VOWELS.indexOf(ch.toLowerCase()) >= 0; }
+function isConsonant(ch){
+  return CONSONANT_DIGRAPHS.indexOf(ch.toLowerCase()) >= 0 ||
+    (ch.length === 1 && /[a-zA-Zṟ]/.test(ch) && !isVowel(ch));
+}
 var mode = (loadSave().mode === "consonant") ? "consonant" : "vowel";
 function modeLabel(){ return mode === "vowel" ? "母音" : "子音"; }
 function updateModeUI(){
@@ -986,6 +1003,7 @@ function makeOptions(word, gapIdx){
 var queue = [], total = 0, doneCount = 0, stars = 0, firstTryCount = 0, roundWords = [];
 var cur = null, curGap = 0, curUnits = [], curOptions = [], hadWrong = false, answered = false, playing = false, monsterSteps = 0;
 var gaps = [], gapPos = 0, filledSet = {}, hintShown = false, busy = false;
+var keyBuffer = ""; /* first key of a digraph (n/d/l) waiting for g/j/j */
 var CONS_KEYS = "bdghklmnpqstvz".split(""); /* consonants in 字母篇 bank, incl. g (ng spelled n+g) */
 /* monster keeps moving SLOWLY toward the car while answering (gentle inching,
    caps before reaching the car, no game-over). Wrong = hop closer,
@@ -1088,7 +1106,7 @@ function renderBridge(filled){
     d.style.width = (seg.width * 0.94) + "%";
     d.style.height = tileHeight(nLetters) + "px";
     var pierPx = sceneW * seg.width * 0.94 / 100;
-    d.style.fontSize = Math.max(16, Math.min(38, Math.round(pierPx * 0.72))) + "px";
+    d.style.fontSize = Math.max(15, Math.min(38, Math.round(pierPx * (u.text.length > 1 ? 0.5 : 0.72)))) + "px";
     d.style.transform = "translate(-50%,0)";  /* pier hangs below road; top edge is the road */
     d.style.zIndex = String(20 - i);
     d.setAttribute("data-center", seg.center);
@@ -1153,7 +1171,7 @@ function nextQuestion(){
   gaps = curUnits.map(function(u,i){ return i; }).filter(function(i){
     return want(curUnits[i].text);
   });
-  gapPos = 0; curGap = gaps[0];
+  gapPos = 0; curGap = gaps[0]; keyBuffer = "";
   litTimers.forEach(clearTimeout); litTimers = [];
   filledSet = {}; hintShown = false; busy = false;
   hadWrong = false; answered = false;
@@ -1196,12 +1214,12 @@ function flyPlankIntoGap(btn, text, onLand){
   f.className = "flyPlank"; f.textContent = text;
   f.style.left = from.left + "px"; f.style.top = from.top + "px";
   f.style.width = from.width + "px"; f.style.height = from.height + "px";
-  f.style.fontSize = "36px";
+  f.style.fontSize = (text.length > 1 ? "30px" : "36px");
   document.body.appendChild(f);
   requestAnimationFrame(function(){ requestAnimationFrame(function(){
     f.style.left = to.left + "px"; f.style.top = to.top + "px";
     f.style.width = to.width + "px"; f.style.height = to.height + "px";
-    f.style.fontSize = "28px";
+    f.style.fontSize = (text.length > 1 ? "22px" : "28px");
   }); });
   setTimeout(function(){ if(f.parentNode) f.parentNode.removeChild(f); land(); }, 430);
 }
@@ -1374,9 +1392,35 @@ document.addEventListener("keydown", function(e){
     if(answered) nextQuestion();
   } else if(/^[a-zA-Z]$/.test(e.key)){
     var k = e.key.toLowerCase(), box = $("options");
-    for(var i=0;i<box.children.length;i++){
-      if(!box.children[i].disabled && box.children[i].getAttribute("data-letter") === k){ pressLetter(k, box.children[i]); break; }
+    function tileFor(letter){
+      for(var i=0;i<box.children.length;i++){
+        if(!box.children[i].disabled && box.children[i].getAttribute("data-letter") === letter)
+          return box.children[i];
+      }
+      return null;
     }
+    function digraphTileStartingWith(letter){
+      for(var i=0;i<box.children.length;i++){
+        var t = box.children[i].getAttribute("data-letter") || "";
+        if(!box.children[i].disabled && t.length === 2 && t.charAt(0) === letter)
+          return box.children[i];
+      }
+      return null;
+    }
+    if(keyBuffer){
+      var combined = keyBuffer + k, combinedTile = tileFor(combined);
+      keyBuffer = "";
+      if(combinedTile){ pressLetter(combined, combinedTile); return; }
+      /* not a digraph completion: fall through and treat k as a fresh key */
+    }
+    var correctNow = (cur && gapPos < gaps.length) ? curUnits[gaps[gapPos]].text.toLowerCase() : "";
+    /* current gap is ng/dj/lj and first key typed: wait for the second key
+       (even if a single n/d/l tile is also in the answer pool) */
+    if(correctNow.length === 2 && k === correctNow.charAt(0)){ keyBuffer = k; return; }
+    var exactTile = tileFor(k);
+    if(exactTile){ pressLetter(k, exactTile); return; }
+    /* no single-letter tile, but a digraph tile starts with this key: buffer it */
+    if(digraphTileStartingWith(k)) keyBuffer = k;
   }
 });
 $("varietySel").addEventListener("change", function(){ loadVariety(this.value); });
