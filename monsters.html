@@ -4,28 +4,30 @@
 <title>怪獸圖鑑｜族語過橋拼字</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#fdf6e3,#f7ead0);color:#5d3a08}
-header{position:sticky;top:0;z-index:5;background:rgba(253,246,227,.95);backdrop-filter:blur(4px);padding:14px 16px 10px;border-bottom:3px solid #e8cf9e}
-h1{margin:0;font-size:clamp(26px,5vw,40px);text-align:center}
-.sub{text-align:center;color:#8a6a35;margin:4px 0 10px;font-weight:700}
-.bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center}
-.back{background:#fff;border:3px solid #d96f1e;color:#5d3a08;border-radius:999px;padding:9px 18px;font-weight:900;text-decoration:none}
-#search{font-size:17px;padding:10px 16px;border-radius:999px;border:3px solid #e0b96a;width:min(320px,80vw);font-family:inherit}
-.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-.tab{border:3px solid #e0b96a;background:#fff8ea;color:#7a5518;border-radius:999px;padding:8px 18px;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit}
+header{position:sticky;top:0;z-index:5;background:rgba(253,246,227,.96);backdrop-filter:blur(4px);padding:7px 10px 7px;border-bottom:2px solid #e8cf9e}
+.bar{display:flex;gap:8px;justify-content:center;align-items:center;max-width:1280px;margin:0 auto}
+h1{margin:0;font-size:20px;white-space:nowrap}
+#count{font-weight:900;color:#8a6a35;margin:0;font-size:13px;white-space:nowrap}
+.back{background:#fff;border:2px solid #d96f1e;color:#5d3a08;border-radius:999px;padding:5px 12px;font-weight:900;text-decoration:none;font-size:14px;white-space:nowrap}
+#search{font-size:15px;padding:6px 12px;border-radius:999px;border:2px solid #e0b96a;width:170px;min-width:0;font-family:inherit}
+.tabs{display:flex;gap:6px;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;margin:7px auto 0;max-width:1280px;padding-bottom:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;border:2px solid #e0b96a;background:#fff8ea;color:#7a5518;border-radius:999px;padding:4px 13px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit}
 .tab.on{background:linear-gradient(180deg,#ffb84d,#f28c3c);border-color:#d96f1e;color:#5d3a08}
-main{max-width:1280px;margin:0 auto;padding:20px 16px 40px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
-.card{background:#fffdf6;border:3px solid #ecd9ac;border-radius:22px;padding:16px;text-align:center;box-shadow:0 4px 0 #e8cf9e}
-.card img{width:170px;height:170px;object-fit:contain}
+main{max-width:1280px;margin:0 auto;padding:10px 12px 26px}
+.grid{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(6,1fr)}}
+.card{position:relative;background:#fffdf6;border:2px solid #ecd9ac;border-radius:16px;padding:7px 5px 6px;text-align:center;box-shadow:0 3px 0 #e8cf9e}
+.card img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.card .check{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:#dff3d8;border:2px solid #8fce84;color:#2e7d32;font-size:12px;font-weight:900;line-height:17px}
 .num{display:inline-block;background:#f3e2b8;border-radius:999px;padding:2px 12px;font-weight:900;color:#8a6a35}
-.card h2{margin:8px 0 2px;font-size:23px}
+.card h2{margin:3px 0 1px;font-size:16px;line-height:1.25}
 .series{color:#b07d2b;font-weight:900;font-size:14px}
 .story{text-align:left;line-height:1.75;font-size:16px;margin:10px 2px 6px}
 .badge{display:inline-block;border-radius:999px;padding:4px 14px;font-weight:900;font-size:14px;margin-top:6px}
 .got{background:#dff3d8;color:#2e7d32;border:2px solid #8fce84}
 .notyet{background:#f1e7d0;color:#a08a68;border:2px solid #d8c8ab}
-#count{text-align:center;font-weight:900;color:#8a6a35;margin:0 0 16px}
-footer{text-align:center;color:#a08a68;padding:0 16px 30px;font-weight:700}
+footer{text-align:center;color:#a08a68;padding:0 16px 18px;font-weight:700;font-size:13px}
 .card{cursor:pointer;transition:transform .15s}.card:hover{transform:translateY(-3px)}
 .card img{transform-origin:50% 92%}
 .card:hover img,.card:active img{animation:cardWiggle .55s ease-in-out}
@@ -71,20 +73,19 @@ footer{text-align:center;color:#a08a68;padding:0 16px 30px;font-weight:700}
 #detailPrev,#detailNext{top:50%;transform:translateY(-50%);font-size:30px;width:62px;height:62px}
 #detailPrev{left:16px}#detailNext{right:16px}
 #detailPos{position:absolute;top:20px;left:18px;z-index:3;background:rgba(255,248,234,.92);border-radius:999px;padding:7px 16px;font-weight:900}
-@media(max-width:560px){.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}.card img{width:130px;height:130px}.story{font-size:15px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(4,1fr);gap:8px}main{padding:8px 8px 20px}.card h2{font-size:14px}h1{font-size:17px}#count{display:none}#search{flex:1;width:auto}}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr)}
 #detailStage{bottom:37dvh;height:52dvh}
 #detailPanel{max-height:36dvh;padding:12px 16px;bottom:12px}
 #detailPrev,#detailNext{width:50px;height:50px;font-size:24px;top:38%}
 #detailPrev{left:8px}#detailNext{right:8px}}
 </style></head><body>
 <header>
-<h1>📖 怪獸圖鑑</h1>
-<div class="sub">族語過橋拼字 · 80 隻小怪獸，每隻都有自己的小故事</div>
-<div class="bar"><a class="back" href="index.html">🚗 回到遊戲</a>
+<div class="bar"><h1>📖 怪獸圖鑑</h1><p id="count"></p><a class="back" href="index.html">🚗 回遊戲</a>
 <input id="search" type="search" placeholder="🔍 搜尋名字或編號"></div>
 <div class="tabs" id="tabs"></div>
 </header>
-<main><p id="count"></p><div class="grid" id="grid"></div></main>
+<main><div class="grid" id="grid"></div></main>
 <footer>設計者 Niun Istasipal · 收集怪獸開營火晚會，每次 20 隻參加</footer>
 <div id="detail" role="dialog" aria-modal="true">
 <img id="detailBg" alt="">
@@ -190,14 +191,12 @@ function render(){
   });
   currentList = list;
   var gotN = MONSTERS.filter(function(m){ return got[m.n-1]; }).length;
-  document.getElementById("count").textContent = "顯示 " + list.length + " 隻 · 你已收集 " + gotN + " / 80 隻";
+  document.getElementById("count").textContent = list.length + " 隻 · 已收集 " + gotN + "/80";
   document.getElementById("grid").innerHTML = list.map(function(m){
     var has = !!got[m.n-1];
-    return '<article class="card" data-n="' + m.n + '" title="點開放大看"><span class="num">No.' + m.n + '</span><br><img alt="' + m.name + '" src="' + m.img + '">' +
-      '<h2>' + m.name + '</h2><div class="series">' + m.series + '系列</div>' +
-      '<p class="story">' + m.story + '</p>' +
-      '<span class="badge ' + (has ? "got" : "notyet") + '">' + (has ? "✓ 已收集" : "還沒收集到") + '</span>' +
-      '<div class="tap">👆 點我放大看故事</div></article>';
+    return '<article class="card" data-n="' + m.n + '" title="點開放大看故事">' +
+      (has ? '<span class="check" title="已收集">✓</span>' : '') +
+      '<img alt="' + m.name + '" src="' + m.img + '"><h2>' + m.name + '</h2></article>';
   }).join("") || '<p style="text-align:center;font-weight:900">找不到這隻怪獸，換個名字找找看。</p>';
   Array.prototype.forEach.call(document.querySelectorAll(".card"), function(c){
     c.onclick = function(){ openDetail(Number(c.getAttribute("data-n"))); };
