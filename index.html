@@ -115,7 +115,7 @@
   @keyframes monsterBob{from{transform:translateY(0) rotate(-2deg) scaleY(.985)}to{transform:translateY(0) rotate(2deg) scaleY(1)}} /* waddle on ground: feet never leave grass */
   /* car crossing: monster grows big and moves up to the bridge head (橋頭), stops there, never crosses */
   @keyframes monsterWave{from{transform:translateY(0) rotate(-2deg) scale(1.32)}to{transform:translateY(0) rotate(2.5deg) scale(1.4)}} /* grows anchored at feet on ground */
-  #dust{position:absolute;z-index:8;font-size:30px;opacity:0;pointer-events:none;transform:translate(-50%,-50%)}
+  #dust{position:absolute;left:50%;top:55%;z-index:8;font-size:30px;opacity:0;pointer-events:none;transform:translate(-50%,-50%)}
   #dust.show{animation:dust .8s ease-out}
   @keyframes dust{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-90%) scale(1.5)}}
   .opt.wrong{animation:wobbleReturn .55s}
@@ -257,7 +257,7 @@
     width:42%;height:13px;border-radius:999px 999px 0 0;background:#bfe0ea}
   .heroPier.gap{background:#ffffff88;border:2px dashed #7fb6d9;color:#d96f1e;box-shadow:none}
   .heroPier.gap:after{display:none}
-  #heroMonster{position:absolute;left:0;bottom:9%;width:31%;z-index:4;filter:drop-shadow(0 4px 4px #0002)}
+  #heroMonster{position:absolute;left:3%;bottom:9%;width:31%;z-index:4;filter:drop-shadow(0 4px 4px #0002)}
   #heroCar{position:absolute;left:39%;bottom:calc(16% + 50px);width:16%;z-index:5;filter:drop-shadow(0 3px 3px #0002)}
   .homeMain{padding:10px 20px 12px}
   .homeMain h1{font-size:31px;letter-spacing:.04em;color:#5d3a08;margin:0}
